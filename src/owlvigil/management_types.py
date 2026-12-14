@@ -927,6 +927,7 @@ class RequestLogModel(TypedDict, total=False):
     created_at: str
     format: str
     gateway_key_id: int
+    gateway_overhead_ms: int
     id: int
     input_tokens: int
     key_name: str
@@ -943,9 +944,12 @@ class RequestLogModel(TypedDict, total=False):
     stream: bool
     team_id: int
     team_name: str
+    tokens_per_second: float
     total_cost: float
     total_tokens: int
     trace_id: str
+    ttft_ms: int
+    upstream_latency_ms: int
     user_id: int
     workspace_id: int
 

@@ -56,14 +56,64 @@ def test_create_embeddings_posts_to_embeddings_endpoint():
         assert response.data["data"][0]["embedding"] == [0.1, 0.2]
 
 
-def test_create_anthropic_message_posts_to_anthropic_endpoint():
+def test_create_anthropic_message_posts_to_messages_endpoint():
     def handler(request: httpx.Request) -> httpx.Response:
-        assert request.url.path == "/anthropic/v1/messages"
+        assert request.url.path == "/v1/messages"
         return httpx.Response(200, json={"id": "msg_1", "type": "message"})
 
     with _client(handler) as client:
         response = client.gateway.create_anthropic_message({"model": "m", "max_tokens": 16, "messages": []})
         assert response.data["type"] == "message"
+
+
+def test_create_anthropic_message_stream_sets_stream_flag():
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/v1/messages"
+        assert json.loads(request.content)["stream"] is True
+        return httpx.Response(200, text="event: message_start\ndata: {\"type\":\"message_start\"}\n\n")
+
+    with _client(handler) as client:
+        events = list(client.gateway.create_anthropic_message_stream({"model": "m", "max_tokens": 16, "messages": []}))
+        assert len(events) == 1
+        assert events[0].event == "message_start"
+
+
+def test_get_model_and_list_anthropic_models():
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, str(request.url)))
+        return httpx.Response(200, json={"id": "openai/gpt-6-luna", "data": []})
+
+    with _client(handler) as client:
+        client.gateway.list_models(include="pricing")
+        client.gateway.get_model("openai/gpt-6-luna", include="pricing")
+        client.gateway.list_anthropic_models()
+
+    assert seen == [
+        ("GET", "https://gateway.test/v1/models?include=pricing"),
+        ("GET", "https://gateway.test/v1/models/openai%2Fgpt-6-luna?include=pricing"),
+        ("GET", "https://gateway.test/anthropic/v1/models"),
+    ]
+
+
+def test_response_resource_lifecycle_methods():
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, request.url.path))
+        return httpx.Response(200, json={"id": "resp_123", "status": "cancelled"})
+
+    with _client(handler) as client:
+        client.gateway.get_response("resp_123")
+        client.gateway.cancel_response("resp_123")
+        client.gateway.delete_response("resp_123")
+
+    assert seen == [
+        ("GET", "/v1/responses/resp_123"),
+        ("POST", "/v1/responses/resp_123/cancel"),
+        ("DELETE", "/v1/responses/resp_123"),
+    ]
 
 
 def test_chat_completion_stream_sets_stream_flag_and_yields_multiple_events():

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import os
-from typing import Any, AsyncIterator, Dict, Iterator, Optional
+from typing import Any, AsyncIterator, Dict, Iterator, Mapping, Optional
 from urllib.parse import quote
 
 import httpx
@@ -17,15 +17,30 @@ from ._core import (
 )
 from .management_methods import AsyncGeneratedManagementMethods, GeneratedManagementMethods
 from .management_operations import MANAGEMENT_OPERATIONS
-from .oauth import AsyncOAuth2, OAuth2
+
+
+def _validate_path_id(value: str, label: str) -> str:
+    if not value or value in {".", ".."} or "\x00" in value or not value.strip():
+        raise ValueError(f"invalid {label}")
+    return quote(value, safe="")
 
 
 class Gateway:
     def __init__(self, transport: SyncTransport) -> None:
         self._transport = transport
 
-    def list_models(self, options: Optional[RequestOptions] = None) -> ApiResponse:
-        return self._transport.request("GET", "/v1/models", options=options)
+    def list_models(self, options: Optional[RequestOptions] = None, *, include: Optional[str] = None) -> ApiResponse:
+        path = "/v1/models" + ("?" + str(httpx.QueryParams({"include": include})) if include else "")
+        return self._transport.request("GET", path, options=options)
+
+    def get_model(self, model_id: str, options: Optional[RequestOptions] = None, *, include: Optional[str] = None) -> ApiResponse:
+        path = "/v1/models/" + _validate_path_id(model_id, "model_id")
+        if include:
+            path += "?" + str(httpx.QueryParams({"include": include}))
+        return self._transport.request("GET", path, options=options)
+
+    def list_anthropic_models(self, options: Optional[RequestOptions] = None) -> ApiResponse:
+        return self._transport.request("GET", "/anthropic/v1/models", options=options)
 
     def create_chat_completion(self, request: Dict[str, Any], options: Optional[RequestOptions] = None) -> ApiResponse:
         return self._transport.request("POST", "/v1/chat/completions", request, options)
@@ -39,11 +54,23 @@ class Gateway:
     def create_response_stream(self, request: Dict[str, Any], options: Optional[RequestOptions] = None) -> Iterator[SseEvent]:
         return self._transport.stream("/v1/responses", {**request, "stream": True}, options)
 
+    def get_response(self, response_id: str, options: Optional[RequestOptions] = None) -> ApiResponse:
+        return self._transport.request("GET", "/v1/responses/" + _validate_path_id(response_id, "response_id"), options=options)
+
+    def cancel_response(self, response_id: str, options: Optional[RequestOptions] = None) -> ApiResponse:
+        return self._transport.request("POST", "/v1/responses/" + _validate_path_id(response_id, "response_id") + "/cancel", options=options)
+
+    def delete_response(self, response_id: str, options: Optional[RequestOptions] = None) -> ApiResponse:
+        return self._transport.request("DELETE", "/v1/responses/" + _validate_path_id(response_id, "response_id"), options=options)
+
     def create_embeddings(self, request: Dict[str, Any], options: Optional[RequestOptions] = None) -> ApiResponse:
         return self._transport.request("POST", "/v1/embeddings", request, options)
 
     def create_anthropic_message(self, request: Dict[str, Any], options: Optional[RequestOptions] = None) -> ApiResponse:
-        return self._transport.request("POST", "/anthropic/v1/messages", request, options)
+        return self._transport.request("POST", "/v1/messages", request, options)
+
+    def create_anthropic_message_stream(self, request: Dict[str, Any], options: Optional[RequestOptions] = None) -> Iterator[SseEvent]:
+        return self._transport.stream("/v1/messages", {**request, "stream": True}, options)
 
 
 class Management(GeneratedManagementMethods):
@@ -94,8 +121,18 @@ class AsyncGateway:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def list_models(self, options: Optional[RequestOptions] = None) -> ApiResponse:
-        return await self._transport.request("GET", "/v1/models", options=options)
+    async def list_models(self, options: Optional[RequestOptions] = None, *, include: Optional[str] = None) -> ApiResponse:
+        path = "/v1/models" + ("?" + str(httpx.QueryParams({"include": include})) if include else "")
+        return await self._transport.request("GET", path, options=options)
+
+    async def get_model(self, model_id: str, options: Optional[RequestOptions] = None, *, include: Optional[str] = None) -> ApiResponse:
+        path = "/v1/models/" + _validate_path_id(model_id, "model_id")
+        if include:
+            path += "?" + str(httpx.QueryParams({"include": include}))
+        return await self._transport.request("GET", path, options=options)
+
+    async def list_anthropic_models(self, options: Optional[RequestOptions] = None) -> ApiResponse:
+        return await self._transport.request("GET", "/anthropic/v1/models", options=options)
 
     async def create_chat_completion(self, request: Dict[str, Any], options: Optional[RequestOptions] = None) -> ApiResponse:
         return await self._transport.request("POST", "/v1/chat/completions", request, options)
@@ -109,11 +146,23 @@ class AsyncGateway:
     def create_response_stream(self, request: Dict[str, Any], options: Optional[RequestOptions] = None) -> AsyncIterator[SseEvent]:
         return self._transport.stream("/v1/responses", {**request, "stream": True}, options)
 
+    async def get_response(self, response_id: str, options: Optional[RequestOptions] = None) -> ApiResponse:
+        return await self._transport.request("GET", "/v1/responses/" + _validate_path_id(response_id, "response_id"), options=options)
+
+    async def cancel_response(self, response_id: str, options: Optional[RequestOptions] = None) -> ApiResponse:
+        return await self._transport.request("POST", "/v1/responses/" + _validate_path_id(response_id, "response_id") + "/cancel", options=options)
+
+    async def delete_response(self, response_id: str, options: Optional[RequestOptions] = None) -> ApiResponse:
+        return await self._transport.request("DELETE", "/v1/responses/" + _validate_path_id(response_id, "response_id"), options=options)
+
     async def create_embeddings(self, request: Dict[str, Any], options: Optional[RequestOptions] = None) -> ApiResponse:
         return await self._transport.request("POST", "/v1/embeddings", request, options)
 
     async def create_anthropic_message(self, request: Dict[str, Any], options: Optional[RequestOptions] = None) -> ApiResponse:
-        return await self._transport.request("POST", "/anthropic/v1/messages", request, options)
+        return await self._transport.request("POST", "/v1/messages", request, options)
+
+    def create_anthropic_message_stream(self, request: Dict[str, Any], options: Optional[RequestOptions] = None) -> AsyncIterator[SseEvent]:
+        return self._transport.stream("/v1/messages", {**request, "stream": True}, options)
 
 
 class AsyncManagement(AsyncGeneratedManagementMethods):
@@ -171,18 +220,15 @@ class OwlVigil:
         timeout: float = 60.0,
         max_retries: int = 2,
         http_client: Optional[httpx.Client] = None,
-        oauth_base_url: str = "https://open.owlvigil.com",
         environment: Optional[str] = None,
     ) -> None:
         resolved_environment = _resolve_environment(environment or os.getenv("OWLVIGIL_ENV", "production"))
         gateway_base_url = _resolve_environment_url(gateway_base_url, resolved_environment)
         management_base_url = _resolve_environment_url(management_base_url, resolved_environment)
-        oauth_base_url = _resolve_environment_url(oauth_base_url, resolved_environment)
         self._gateway_transport = SyncTransport(gateway_base_url, env_provider(gateway_key, "OWLVIGIL_GATEWAY_KEY"), timeout, max_retries, http_client)
         self._management_transport = SyncTransport(management_base_url, env_provider(api_key, "OWLVIGIL_API_KEY"), timeout, max_retries, http_client, unwrap_envelope=True)
         self.gateway = Gateway(self._gateway_transport)
         self.management = Management(self._management_transport)
-        self.oauth2 = OAuth2(oauth_base_url, self._gateway_transport.client, timeout)
 
     def close(self) -> None:
         self._gateway_transport.close()
@@ -205,18 +251,15 @@ class AsyncOwlVigil:
         timeout: float = 60.0,
         max_retries: int = 2,
         http_client: Optional[httpx.AsyncClient] = None,
-        oauth_base_url: str = "https://open.owlvigil.com",
         environment: Optional[str] = None,
     ) -> None:
         resolved_environment = _resolve_environment(environment or os.getenv("OWLVIGIL_ENV", "production"))
         gateway_base_url = _resolve_environment_url(gateway_base_url, resolved_environment)
         management_base_url = _resolve_environment_url(management_base_url, resolved_environment)
-        oauth_base_url = _resolve_environment_url(oauth_base_url, resolved_environment)
         self._gateway_transport = AsyncTransport(gateway_base_url, env_provider(gateway_key, "OWLVIGIL_GATEWAY_KEY"), timeout, max_retries, http_client)
         self._management_transport = AsyncTransport(management_base_url, env_provider(api_key, "OWLVIGIL_API_KEY"), timeout, max_retries, http_client, unwrap_envelope=True)
         self.gateway = AsyncGateway(self._gateway_transport)
         self.management = AsyncManagement(self._management_transport)
-        self.oauth2 = AsyncOAuth2(oauth_base_url, self._gateway_transport.client, timeout)
 
     async def close(self) -> None:
         await self._gateway_transport.close()
@@ -237,7 +280,7 @@ def _workspace_options(workspace_id: int, options: Optional[RequestOptions]) -> 
 
 
 def _resolve_environment(value: str) -> str:
-    if value in {"production", "staging", "local"}:
+    if value in {"production", "local"}:
         return value
     raise ValueError("unsupported OwlVigil environment: " + value)
 
@@ -245,25 +288,15 @@ def _resolve_environment(value: str) -> str:
 def _resolve_environment_url(base_url: str, environment: str) -> str:
     if environment == "production":
         return base_url
-    from urllib.parse import urlparse, urlunparse
+    from urllib.parse import urlparse
 
     parsed = urlparse(base_url)
-    if environment == "staging":
-        host = parsed.hostname or ""
-        if host == "gateway.owlvigil.com":
-            host = "staginggateway.owlvigil.com"
-        elif host in {"api.owlvigil.com", "open.owlvigil.com"}:
-            host = "stagingapi.owlvigil.com"
-        netloc = host + ((":" + str(parsed.port)) if parsed.port else "")
-        return urlunparse((parsed.scheme, netloc, parsed.path, parsed.params, parsed.query, parsed.fragment)).rstrip("/")
     host = parsed.hostname or ""
-    if host in {"gateway.owlvigil.com", "staginggateway.owlvigil.com"}:
+    if host == "gateway.owlvigil.com":
         return "http://localhost:8080"
     if parsed.path.startswith("/v1") or host == "api.owlvigil.com":
         return "http://localhost:8081/v1"
-    if host in {"open.owlvigil.com", "stagingapi.owlvigil.com"}:
-        return "http://localhost:8081"
-    return "http://localhost:8080"
+    return base_url
 
 
 def _resolve_management_path(path: str, parameters: Mapping[str, Any]) -> str:

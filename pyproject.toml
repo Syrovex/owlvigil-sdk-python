@@ -27,11 +27,11 @@ classifiers = [
 dependencies = ["httpx>=0.27,<1"]
 
 [project.urls]
-Homepage = "https://github.com/Syrovex/owlvigil_sdk_python"
-Repository = "https://github.com/Syrovex/owlvigil_sdk_python"
-Issues = "https://github.com/Syrovex/owlvigil_sdk_python/issues"
-Changelog = "https://github.com/Syrovex/owlvigil_sdk_python/blob/main/CHANGELOG.md"
-Documentation = "https://github.com/Syrovex/owlvigil_sdk_python#readme"
+Homepage = "https://github.com/Syrovex/owlvigil-sdk-python"
+Repository = "https://github.com/Syrovex/owlvigil-sdk-python"
+Issues = "https://github.com/Syrovex/owlvigil-sdk-python/issues"
+Changelog = "https://github.com/Syrovex/owlvigil-sdk-python/blob/main/CHANGELOG.md"
+Documentation = "https://github.com/Syrovex/owlvigil-sdk-python#readme"
 
 [project.optional-dependencies]
 test = ["pytest>=8,<9", "pytest-asyncio>=0.24,<1"]
